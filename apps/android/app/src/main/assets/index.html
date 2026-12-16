@@ -190,7 +190,7 @@ function refreshTicket(){
 }
 refreshTicket();
 $("saveTicket").onclick=function(){setStored("ticket",$("ticket").value.trim());refreshTicket();};
-$("claim").onclick=function(){if(bridge)bridge.openClaimPage();else window.open("https://crozz.me","_blank");};
+$("claim").onclick=function(){if(bridge)bridge.openClaimPage();else window.open("https://crozz.me/voice/","_blank");};
 $("saveKey").onclick=function(){
   setStored("apiKey",apiKey());setStored("baseUrl",baseUrl());setStored("model",model());
   status("apiStatus",apiKey()?"API 设置已保存。":"API Key 为空，其他设置已保存。",apiKey()?"ok":"");
