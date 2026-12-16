@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Crozz Voice",
+  "version": "1.0.0",
+  "description": "音视频转文字、会议纪要、语音输入、双语字幕与中英互译。",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "action": {
+    "default_title": "Crozz Voice",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
