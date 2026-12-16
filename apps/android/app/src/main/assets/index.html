@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Crozz Voice</title>
+<style>
+:root{color-scheme:light;--blue:#2563eb;--dark:#172033;--muted:#64748b;--line:#dbe3ef;--bg:#f5f7fb}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--dark);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;font-size:15px}
+header{background:linear-gradient(135deg,#2563eb,#4f46e5);color:#fff;padding:22px 16px 18px}
+h1{font-size:25px;margin:0 0 5px}
+header p{margin:0;opacity:.88}
+main{max-width:900px;margin:auto;padding:14px}
+section,.panel{background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:14px;box-shadow:0 2px 8px #243b5310}
+h2{font-size:18px;margin:0 0 12px}
+h3{font-size:16px;margin:15px 0 8px}
+label{display:block;font-weight:600;margin:9px 0 5px}
+input,textarea,select,button{font:inherit}
+input,textarea,select{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:10px;background:#fff;color:var(--dark)}
+textarea{min-height:125px;resize:vertical}
+button{border:0;border-radius:8px;padding:10px 13px;background:var(--blue);color:#fff;cursor:pointer;margin:7px 5px 0 0}
+button.secondary{background:#e8eefc;color:#1d4ed8}
+button.danger{background:#dc2626}
+button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:9px;align-items:end;flex-wrap:wrap}
+.row>*{flex:1;min-width:150px}
+.row button{flex:0 0 auto}
+.status{padding:9px 11px;border-radius:8px;background:#f1f5f9;color:#475569;margin:9px 0;white-space:pre-wrap}
+.status.ok{background:#ecfdf5;color:#047857}.status.error{background:#fef2f2;color:#b91c1c}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px}
+.tab{background:#eef2ff;color:#3730a3;white-space:nowrap}
+.tab.active{background:var(--blue);color:#fff}
+.mode{display:none}.mode.active{display:block}
+small,.hint{color:var(--muted);line-height:1.5}
+audio,video{max-width:100%;width:100%;margin-top:10px}
+pre,.result{background:#f8fafc;border:1px solid var(--line);border-radius:8px;padding:12px;white-space:pre-wrap;line-height:1.65;min-height:45px}
+#fileInfo{margin-top:8px;color:var(--muted)}
+.subtitle-preview{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:10px}
+.subtitle-row{padding:9px 12px;border-bottom:1px solid var(--line)}
+.subtitle-row:last-child{border:0}.subtitle-row div:first-child{font-weight:600}.subtitle-row div:last-child{color:#475569;margin-top:3px}
+@media(max-width:600px){main{padding:9px}header{padding:18px 13px 15px}.row>*{min-width:120px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Crozz Voice</h1>
+<p>音视频转文字 · 会议纪要 · 语音输入 · 双语字幕</p>
+</header>
+<main>
+<section>
+<h2>票据与每日领码</h2>
+<div id="ticketStatus" class="status">正在读取票据状态…</div>
+<div class="row">
+<div><label for="ticket">票据</label><input id="ticket" type="text" autocomplete="off" placeholder="填入每日票据"></div>
+<button id="saveTicket">保存票据</button>
+<button id="claim" class="secondary">每日领码 crozz.me</button>
+</div>
+<p class="hint">票据由每日领码页面提供。票据只保存在本机。</p>
+</section>
+
+<section>
+<h2>API 设置</h2>
+<label for="apiKey">API Key</label>
+<div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="用户自行填入 API Key"><button id="saveKey">保存</button><button id="clearKey" class="danger">清除</button></div>
+<label for="baseUrl">API Base URL</label>
+<input id="baseUrl" type="url" value="https://api.openai-next.com/v1">
+<label for="model">模型名</label>
+<input id="model" type="text" value="gpt-4o-mini">
+<p class="hint">API Key 只存本机，不会硬编码在应用中。长句和音频转写需要接口支持对应 API。</p>
+<div id="apiStatus" class="status">未保存设置</div>
+</section>
+
+<section>
+<div class="tabs">
+<button class="tab active" data-mode="transcribe">音视频转文字</button>
+<button class="tab" data-mode="minutes">会议纪要</button>
+<button class="tab" data-mode="voice">语音输入</button>
+<button class="tab" data-mode="subtitle">双语字幕</button>
+</div>
+
+<div id="transcribe" class="mode active">
+<h2>音视频转文字</h2>
+<input id="mediaFile" type="file" accept="audio/*,video/*">
+<div id="fileInfo">尚未选择文件</div>
+<div id="mediaPreview"></div>
+<button id="transcribeBtn">开始转写</button>
+<div id="transcribeStatus" class="status">请选择音频或视频文件。</div>
+<textarea id="transcribeResult" placeholder="转写结果会显示在这里"></textarea>
+</div>
+
+<div id="minutes" class="mode">
+<h2>会议纪要</h2>
+<textarea id="meetingText" placeholder="粘贴转写稿或会议记录"></textarea>
+<button id="minutesBtn">生成纪要</button>
+<div id="minutesStatus" class="status">等待输入会议内容。</div>
+<div id="minutesResult" class="result"></div>
+</div>
+
+<div id="voice" class="mode">
+<h2>语音输入</h2>
+<div class="row"><button id="recordBtn">开始录音</button><button id="speechBtn" class="secondary">实时识别</button></div>
+<div id="voiceStatus" class="status">点击开始录音并授予麦克风权限。</div>
+<audio id="recordingAudio" controls></audio>
+<textarea id="voiceResult" placeholder="录音转写或实时识别结果"></textarea>
+</div>
+
+<div id="subtitle" class="mode">
+<h2>双语字幕</h2>
+<label for="zhLines">中文（每行一句）</label>
+<textarea id="zhLines" placeholder="你好&#10;欢迎使用 Crozz Voice"></textarea>
+<label for="enLines">英文（每行一句）</label>
+<textarea id="enLines" placeholder="Hello&#10;Welcome to Crozz Voice"></textarea>
+<button id="translateMissingBtn">自动翻译缺失行</button>
+<button id="subtitleBtn" class="secondary">刷新字幕预览</button>
+<button id="exportSrtBtn" class="secondary">导出 .srt</button>
+<div id="subtitleStatus" class="status">输入中英文后可生成字幕。</div>
+<div id="subtitlePreview" class="subtitle-preview"></div>
+</div>
+</section>
+
+<section>
+<h2>中英互译</h2>
+<label for="translationInput">输入文字</label>
+<textarea id="translationInput" placeholder="输入单词、短语或句子"></textarea>
+<div class="row">
+<div><label for="direction">方向</label><select id="direction"><option value="auto">自动</option><option value="zh-en">中译英</option><option value="en-zh">英译中</option></select></div>
+<button id="translateBtn">翻译</button>
+</div>
+<div id="translationStatus" class="status">单词和短语优先使用本地词典。</div>
+<div id="translationResult" class="result"></div>
+</section>
+</main>
+
+<script>
+(function(){
+"use strict";
+var bridge=window.CrozzAndroid||null;
+function getStored(key){
+  try{
+    if(bridge){
+      if(key==="ticket")return bridge.getTicket()||"";
+      if(key==="apiKey")return bridge.getApiKey()||"";
+      return bridge.getSetting(key)||localStorage.getItem("crozz_"+key)||"";
+    }
+    return localStorage.getItem("crozz_"+key)||"";
+  }catch(e){return localStorage.getItem("crozz_"+key)||""}
+}
+function setStored(key,value){
+  try{
+    if(bridge){
+      if(key==="ticket")bridge.saveTicket(value);
+      else if(key==="apiKey")bridge.saveApiKey(value);
+      else bridge.saveSetting(key,value);
+    }
+    localStorage.setItem("crozz_"+key,value);
+  }catch(e){try{localStorage.setItem("crozz_"+key,value)}catch(ignore){}}
+}
+function removeStored(key){
+  try{if(bridge&&key==="apiKey")bridge.clearApiKey();localStorage.removeItem("crozz_"+key)}catch(e){}
+}
+function $(id){return document.getElementById(id)}
+function status(id,text,type){var el=$(id);el.textContent=text;el.className="status"+(type?" "+type:"")}
+function apiKey(){return $("apiKey").value.trim()}
+function baseUrl(){return $("baseUrl").value.trim().replace(/\/+$/,"")}
+function model(){return $("model").value.trim()||"gpt-4o-mini"}
+function setBusy(btn,busy){btn.disabled=busy;if(busy)btn.dataset.old=btn.textContent;btn.textContent=busy?"处理中…":(btn.dataset.old||btn.textContent)}
+function requireKey(id){
+  if(!apiKey()){status(id,"请先填写 API Key，或点击每日领码获取票据。","error");return false}
+  return true
+}
+async function jsonPost(url,body,headers){
+  var response=await fetch(url,{method:"POST",headers:Object.assign({"Content-Type":"application/json"},headers||{}),body:JSON.stringify(body)});
+  var text=await response.text(),data;
+  try{data=JSON.parse(text)}catch(e){data={raw:text}}
+  if(!response.ok)throw new Error((data.error&&data.error.message)||data.message||("HTTP "+response.status));
+  return data
+}
+function answerText(data){
+  if(data.choices&&data.choices[0]&&data.choices[0].message)return data.choices[0].message.content||"";
+  return data.text||data.raw||"";
+}
+
+$("ticket").value=getStored("ticket");
+$("apiKey").value=getStored("apiKey");
+$("baseUrl").value=getStored("baseUrl")||"https://api.openai-next.com/v1";
+$("model").value=getStored("model")||"gpt-4o-mini";
+function refreshTicket(){
+  status("ticketStatus",$("ticket").value.trim()?"已填入票据，可开始使用。":"尚未填入票据，可前往 crozz.me 每日领码。",$("ticket").value.trim()?"ok":"");
+}
+refreshTicket();
+$("saveTicket").onclick=function(){setStored("ticket",$("ticket").value.trim());refreshTicket();};
+$("claim").onclick=function(){if(bridge)bridge.openClaimPage();else window.open("https://crozz.me","_blank");};
+$("saveKey").onclick=function(){
+  setStored("apiKey",apiKey());setStored("baseUrl",baseUrl());setStored("model",model());
+  status("apiStatus",apiKey()?"API 设置已保存。":"API Key 为空，其他设置已保存。",apiKey()?"ok":"");
+};
+$("clearKey").onclick=function(){$("apiKey").value="";removeStored("apiKey");status("apiStatus","API Key 已清除。","ok")};
+$("baseUrl").onchange=function(){setStored("baseUrl",baseUrl())};
+$("model").onchange=function(){setStored("model",model())};
+
+document.querySelectorAll(".tab").forEach(function(tab){
+  tab.onclick=function(){
+    document.querySelectorAll(".tab").forEach(function(x){x.classList.remove("active")});
+    document.querySelectorAll(".mode").forEach(function(x){x.classList.remove("active")});
+    tab.classList.add("active");$(tab.dataset.mode).classList.add("active");
+  };
+});
+
+var selectedFile=null;
+$("mediaFile").onchange=function(){
+  selectedFile=this.files&&this.files[0];
+  $("mediaPreview").innerHTML="";
+  if(!selectedFile){$("fileInfo").textContent="尚未选择文件";return}
+  $("fileInfo").textContent=selectedFile.name+"（"+Math.round(selectedFile.size/1024)+" KB）";
+  var url=URL.createObjectURL(selectedFile),el=document.createElement(selectedFile.type.indexOf("video")===0?"video":"audio");
+  el.controls=true;el.src=url;$("mediaPreview").appendChild(el);
+};
+$("transcribeBtn").onclick=async function(){
+  var btn=this;
+  if(!selectedFile){status("transcribeStatus","请先选择音频或视频文件。","error");return}
+  if(!requireKey("transcribeStatus"))return;
+  setBusy(btn,true);status("transcribeStatus","正在上传并转写，请稍候…","");
+  try{
+    var form=new FormData();form.append("file",selectedFile);form.append("model","whisper-1");
+    var response=await fetch(baseUrl()+"/audio/transcriptions",{method:"POST",headers:{Authorization:"Bearer "+apiKey()},body:form});
+    var data=await response.json().catch(function(){return {}});
+    if(!response.ok)throw new Error((data.error&&data.error.message)||"HTTP "+response.status);
+    $("transcribeResult").value=data.text||"";status("transcribeStatus","转写完成。","ok");
+  }catch(e){status("transcribeStatus","转写失败："+e.message,"error")}finally{setBusy(btn,false)}
+};
+
+function localMinutes(text){
+  var parts=text.split(/[。！？!?；;\n]+/).map(function(x){return x.trim()}).filter(Boolean);
+  if(!parts.length)return "没有可整理的内容。";
+  return "本地简易纪要\n\n摘要\n"+parts.slice(0,3).map(function(x){return"• "+x}).join("\n")+
+    "\n\n决议\n• 请根据会议原文确认\n\n待办\n"+parts.slice(3,8).map(function(x){return"• "+x}).join("\n")+
+    "\n\n负责人\n• 未从文本中识别";
+}
+$("minutesBtn").onclick=async function(){
+  var btn=this,text=$("meetingText").value.trim();
+  if(!text){status("minutesStatus","请先输入或粘贴会议内容。","error");return}
+  if(!apiKey()){$("minutesResult").textContent=localMinutes(text);status("minutesStatus","未填写 API Key，已使用本地简易纪要。","ok");return}
+  setBusy(btn,true);status("minutesStatus","正在生成会议纪要…","");
+  try{
+    var data=await jsonPost(baseUrl()+"/chat/completions",{model:model(),messages:[
+      {role:"system",content:"请将会议内容整理为四节，标题必须是摘要、决议、待办、负责人。内容准确、简洁，不要编造。"},
+      {role:"user",content:text}
+    ]},{Authorization:"Bearer "+apiKey()});
+    $("minutesResult").textContent=answerText(data);status("minutesStatus","会议纪要生成完成。","ok");
+  }catch(e){status("minutesStatus","生成失败："+e.message,"error")}finally{setBusy(btn,false)}
+};
+
+var recorder=null,recordChunks=[],recordStream=null;
+function requestRecord(){
+  if(bridge){bridge.requestRecordPermission();return}
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)startRecording();
+  else status("voiceStatus","当前环境不支持麦克风。","error");
+}
+window.onRecordPermissionResult=function(granted){
+  if(granted)startRecording();else status("voiceStatus","麦克风权限未授予。","error");
+};
+async function startRecording(){
+  try{
+    recordStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    recorder=new MediaRecorder(recordStream);recordChunks=[];
+    recorder.ondataavailable=function(e){if(e.data.size)recordChunks.push(e.data)};
+    recorder.onstop=function(){
+      var blob=new Blob(recordChunks,{type:recorder.mimeType||"audio/webm"}),url=URL.createObjectURL(blob);
+      $("recordingAudio").src=url;recordStream.getTracks().forEach(function(t){t.stop()});
+      if(apiKey())sendRecorded(blob);else status("voiceStatus","录音完成。填写 API Key 后可转写。","ok");
+    };
+    recorder.start();$("recordBtn").textContent="停止录音";status("voiceStatus","正在录音…再次点击停止。","");
+  }catch(e){status("voiceStatus","无法开始录音："+e.message,"error")}
+}
+async function sendRecorded(blob){
+  status("voiceStatus","正在转写录音…","");
+  try{
+    var form=new FormData();form.append("file",blob,"crozz-voice.webm");form.append("model","whisper-1");
+    var response=await fetch(baseUrl()+"/audio/transcriptions",{method:"POST",headers:{Authorization:"Bearer "+apiKey()},body:form});
+    var data=await response.json().catch(function(){return {}});
+    if(!response.ok)throw new Error((data.error&&data.error.message)||"HTTP "+response.status);
+    $("voiceResult").value=data.text||"";status("voiceStatus","录音转写完成。","ok");
+  }catch(e){status("voiceStatus","录音转写失败："+e.message,"error")}
+}
+$("recordBtn").onclick=function(){
+  if(recorder&&recorder.state==="recording"){recorder.stop();this.textContent="开始录音"}
+  else requestRecord();
+};
+var recognition=null;
+$("speechBtn").onclick=function(){
+  var Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!Speech){status("voiceStatus","当前 WebView 不支持语音实时识别，请使用录音转写。","error");return}
+  if(recognition){recognition.stop();recognition=null;this.textContent="实时识别";return}
+  recognition=new Speech();recognition.lang="zh-CN";recognition.continuous=true;recognition.interimResults=true;
+  recognition.onresult=function(e){var out="";for(var i=e.resultIndex;i<e.results.length;i++)out+=e.results[i][0].transcript;$("voiceResult").value+=out};
+  recognition.onerror=function(e){status("voiceStatus","实时识别失败："+e.error,"error");recognition=null};
+  recognition.onend=function(){recognition=null;$("speechBtn").textContent="实时识别"};
+  recognition.start();this.textContent="停止识别";status("voiceStatus","正在实时识别…","");
+};
+
+function lines(id){return $(id).value.split(/\r?\n/)}
+function renderSubtitles(){
+  var zh=lines("zhLines"),en=lines("enLines"),n=Math.max(zh.length,en.length),html="";
+  for(var i=0;i<n;i++)html+="<div class=\"subtitle-row\"><div>"+escapeHtml(zh[i]||"")+"</div><div>"+escapeHtml(en[i]||"")+"</div></div>";
+  $("subtitlePreview").innerHTML=html||"<div class=\"subtitle-row\">暂无字幕</div>";
+}
+function escapeHtml(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
+$("subtitleBtn").onclick=function(){renderSubtitles();status("subtitleStatus","字幕预览已更新。","ok")};
+$("zhLines").oninput=renderSubtitles;$("enLines").oninput=renderSubtitles;
+function srtTime(seconds){
+  var h=Math.floor(seconds/3600),m=Math.floor(seconds%3600/60),s=Math.floor(seconds%60),ms=0;
+  return [h,m,s].map(function(x){return String(x).padStart(2,"0")}).join(":")+","+String(ms).padStart(3,"0");
+}
+$("exportSrtBtn").onclick=function(){
+  var zh=lines("zhLines"),en=lines("enLines"),n=Math.max(zh.length,en.length),out="";
+  for(var i=0;i<n;i++)out+=(i+1)+"\n"+srtTime(i*3)+" --> "+srtTime((i+1)*3)+"\n"+(zh[i]||"")+"\n"+(en[i]||"")+"\n\n";
+  var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([out],{type:"text/plain;charset=utf-8"}));a.download="crozz-voice-subtitles.srt";a.click();status("subtitleStatus","SRT 文件已生成。","ok");
+};
+
+var dict={"你好":"hello","hello":"你好","再见":"goodbye","goodbye":"再见","谢谢":"thanks","thanks":"谢谢","请":"please","please":"请","抱歉":"sorry","sorry":"抱歉","欢迎":"welcome","welcome":"欢迎","早上好":"good morning","good morning":"早上好","晚安":"good night","good night":"晚安","是":"yes","yes":"是","不":"no","no":"不","时间":"time","time":"时间","今天":"today","today":"今天","明天":"tomorrow","tomorrow":"明天","昨天":"yesterday","yesterday":"昨天","现在":"now","now":"现在","早上":"morning","morning":"早上","下午":"afternoon","afternoon":"下午","晚上":"evening","evening":"晚上","小时":"hour","hour":"小时","分钟":"minute","minute":"分钟","秒":"second","second":"秒","星期":"week","week":"星期","月份":"month","month":"月份","年":"year","year":"年","日期":"date","date":"日期","会议":"meeting","meeting":"会议","议程":"agenda","agenda":"议程","邀请":"invite","invite":"邀请","参加":"attend","attend":"参加","开始":"start","start":"开始","结束":"end","end":"结束","讨论":"discuss","discuss":"讨论","问题":"question","question":"问题","回答":"answer","answer":"回答","计划":"plan","plan":"计划","安排":"schedule","schedule":"安排","提醒":"reminder","reminder":"提醒","语音":"voice","voice":"语音","声音":"sound","sound":"声音","音频":"audio","audio":"音频","视频":"video","video":"视频","录音":"recording","recording":"录音","麦克风":"microphone","microphone":"麦克风","扬声器":"speaker","speaker":"扬声器","静音":"mute","mute":"静音","音量":"volume","volume":"音量","播放":"play","play":"播放","暂停":"pause","pause":"暂停","停止":"stop","stop":"停止","文件":"file","file":"文件","文件夹":"folder","folder":"文件夹","文档":"document","document":"文档","图片":"image","image":"图片","打开":"open","open":"打开","关闭":"close","close":"关闭","保存":"save","save":"保存","删除":"delete","delete":"删除","复制":"copy","copy":"复制","粘贴":"paste","paste":"粘贴","上传":"upload","upload":"上传","下载":"download","download":"下载","分享":"share","share":"分享","发送":"send","send":"发送","接收":"receive","receive":"接收","翻译":"translate","translate":"翻译","语言":"language","language":"语言","中文":"Chinese","Chinese":"中文","英文":"English","English":"英文","单词":"word","word":"单词","句子":"sentence","sentence":"句子","词典":"dictionary","dictionary":"词典","文本":"text","text":"文本","发音":"pronunciation","pronunciation":"发音","意思":"meaning","meaning":"意思","学习":"learn","learn":"学习","阅读":"read","read":"阅读","写作":"writing","writing":"写作","听":"listen","listen":"听","说":"speak","speak":"说","练习":"practice","practice":"练习","考试":"exam","exam":"考试","课程":"course","course":"课程","老师":"teacher","teacher":"老师","学生":"student","student":"学生","学校":"school","school":"学校","知识":"knowledge","knowledge":"知识","工作":"work","work":"工作","公司":"company","company":"公司","办公室":"office","office":"办公室","同事":"colleague","colleague":"同事","团队":"team","team":"团队","项目":"project","project":"项目","任务":"task","task":"任务","报告":"report","report":"报告","邮件":"email","email":"邮件","消息":"message","message":"消息","客户":"customer","customer":"客户","经理":"manager","manager":"经理","完成":"complete","complete":"完成","生活":"life","life":"生活","家庭":"family","family":"家庭","朋友":"friend","friend":"朋友","家":"home","home":"家","食物":"food","food":"食物","水":"water","water":"水","早餐":"breakfast","breakfast":"早餐","午餐":"lunch","lunch":"午餐","晚餐":"dinner","dinner":"晚餐","咖啡":"coffee","coffee":"咖啡","茶":"tea","tea":"茶","睡觉":"sleep","sleep":"睡觉","休息":"rest","rest":"休息","运动":"exercise","exercise":"运动","旅行":"travel","travel":"旅行","购物":"shopping","shopping":"购物","天气":"weather","weather":"天气","健康":"health","health":"健康","快乐":"happy","happy":"快乐","帮助":"help","help":"帮助","名字":"name","name":"名字","电话":"phone","phone":"电话","地址":"address","address":"地址","电脑":"computer","computer":"电脑","网络":"network","network":"网络","设置":"settings","settings":"设置","搜索":"search","search":"搜索","确认":"confirm","confirm":"确认","取消":"cancel","cancel":"取消","返回":"back","back":"返回","继续":"continue","continue":"继续"};
+function lookup(input,direction){
+  var key=input.trim(),v=dict[key]||dict[key.toLowerCase()];
+  if(direction==="zh-en"&&/^[a-zA-Z ]+$/.test(key))v=null;
+  if(direction==="en-zh"&&/[一-龥]/.test(key))v=null;
+  return v||"";
+}
+async function translateText(input,direction){
+  var local=lookup(input,direction);
+  if(local)return {text:local,source:"本地词典"};
+  if(!apiKey())throw new Error("词典未命中，请填写 API Key 进行长句翻译");
+  var instruction=direction==="zh-en"?"将中文翻译成英文":direction==="en-zh"?"将英文翻译成中文":"自动判断语言并翻译成另一种语言";
+  var data=await jsonPost(baseUrl()+"/chat/completions",{model:model(),messages:[
+    {role:"system",content:instruction+"。只输出译文，不要解释。"},
+    {role:"user",content:input}
+  ]},{Authorization:"Bearer "+apiKey()});
+  return {text:answerText(data),source:"API"};
+}
+$("translateBtn").onclick=async function(){
+  var btn=this,input=$("translationInput").value.trim();
+  if(!input){status("translationStatus","请输入要翻译的内容。","error");return}
+  setBusy(btn,true);status("translationStatus","正在翻译…","");
+  try{var r=await translateText(input,$("direction").value);$("translationResult").textContent=r.text;status("translationStatus","翻译完成（"+r.source+"）。","ok")}
+  catch(e){status("translationStatus","翻译失败："+e.message,"error")}finally{setBusy(btn,false)}
+};
+$("translateMissingBtn").onclick=async function(){
+  var btn=this,zh=lines("zhLines"),en=lines("enLines"),n=Math.max(zh.length,en.length),changed=false;
+  setBusy(btn,true);status("subtitleStatus","正在翻译缺失字幕行…","");
+  try{
+    for(var i=0;i<n;i++){
+      if((zh[i]||"").trim()&&!((en[i]||"").trim())){en[i]=(await translateText(zh[i],"zh-en")).text;changed=true}
+      else if((en[i]||"").trim()&&!((zh[i]||"").trim())){zh[i]=(await translateText(en[i],"en-zh")).text;changed=true}
+    }
+    $("zhLines").value=zh.join("\n");$("enLines").value=en.join("\n");renderSubtitles();
+    status("subtitleStatus",changed?"缺失行已翻译。":"没有发现缺失行。","ok");
+  }catch(e){status("subtitleStatus","自动翻译失败："+e.message,"error")}finally{setBusy(btn,false)}
+};
+renderSubtitles();
+})();
+</script>
+</body>
+</html>
