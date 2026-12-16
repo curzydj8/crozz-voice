@@ -53,9 +53,34 @@ def sign_captcha(answer: int, exp: int, nonce: str) -> str:
     msg = f"{answer}:{exp}:{nonce}".encode()
     return hmac.new(HMAC_SECRET, msg, hashlib.sha256).hexdigest()
 
+ALLOWED_ORIGINS = {
+    "https://curzydj8.github.io",  # GitHub Pages 领码页跨域领票
+    "https://crozz.me",
+    "https://www.crozz.me",
+}
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
+
+    def cors_origin(self):
+        origin = self.headers.get("Origin", "")
+        return origin if origin in ALLOWED_ORIGINS else None
+
+    def send_cors(self):
+        origin = self.cors_origin()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_cors()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def send_json(self, code, obj):
         body = json.dumps(obj, ensure_ascii=False).encode()
@@ -63,6 +88,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_cors()
         self.end_headers()
         self.wfile.write(body)
 
