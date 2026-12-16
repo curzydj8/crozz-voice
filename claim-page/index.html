@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>crozz-voice 每日免费票据领取 · crozz.me</title>
+<meta name="description" content="crozz-voice 免费使用:每天回 crozz.me 主页领取设备绑定签名票据,领完当天离线可用。">
+<style>
+body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0f1420;color:#e8ecf4;margin:0;padding:24px 16px}
+main{max-width:640px;margin:0 auto}
+h1{font-size:26px;margin:8px 0}
+.sub{color:#9fb0c9;line-height:1.7}
+.card{background:#182032;border:1px solid #26324d;border-radius:14px;padding:20px;margin:18px 0}
+label{display:block;margin:14px 0 6px;color:#c6d2e6;font-size:14px}
+input{width:100%;box-sizing:border-box;padding:11px 12px;border-radius:9px;border:1px solid #33436a;background:#0f1626;color:#fff;font-size:16px}
+.row{display:flex;gap:10px;align-items:center}
+.row input{flex:1}
+button{background:#3b82f6;color:#fff;border:0;border-radius:9px;padding:12px 20px;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5}
+button.ghost{background:#26324d}
+#q{font-size:20px;font-weight:600;white-space:nowrap}
+#msg{min-height:22px;margin-top:12px;color:#fbbf24}
+#ticket{word-break:break-all;background:#0b101c;border:1px dashed #33436a;border-radius:9px;padding:12px;font-family:monospace;font-size:13px;display:none}
+.note{color:#8fa2bf;font-size:14px;line-height:1.8}
+a{color:#7db4ff}
+</style>
+</head>
+<body>
+<main>
+<h1>🎙️ crozz-voice 每日免费票据</h1>
+<p class="sub">免费使用,每天回 <a href="https://crozz.me/">crozz.me 主页</a> 领取设备绑定签名票据(防共享,领完当天离线可用)。票据不是 DRM,开源客户端可改,引流靠价值不靠锁。</p>
+
+<div class="card">
+<label for="device">设备 ID(在 crozz-voice 应用「票据」页查看;没有应用可先生成一个试用)</label>
+<div class="row">
+<input id="device" placeholder="例如 dev-xxxxxxxx" autocomplete="off">
+<button class="ghost" id="gen" type="button">生成</button>
+</div>
+<label>人机验证</label>
+<div class="row">
+<span id="q">加载中…</span>
+<input id="answer" inputmode="numeric" placeholder="答案" autocomplete="off">
+<button class="ghost" id="refresh" type="button">换一题</button>
+</div>
+<p style="margin-top:18px"><button id="claim" type="button">领取今日票据</button></p>
+<div id="msg"></div>
+<div id="ticket"></div>
+<p class="row" style="margin-top:12px">
+<button class="ghost" id="copy" type="button" style="display:none">复制票据</button>
+<a id="deeplink" href="#" style="display:none">在应用中打开</a>
+</p>
+</div>
+
+<div class="card note">
+<p><b>怎么用</b>:① 打开 crozz-voice(浏览器插件/桌面/安卓/Linux),在票据页复制设备 ID;② 回到本页填 ID、答题、领取;③ 把票据粘回应用,当天离线可用,明天再来领新的。</p>
+<p><b>下载应用</b>:<a href="https://github.com/curzydj8/crozz-voice">GitHub 开源仓库 curzydj8/crozz-voice</a>(四端下载包在仓库 downloads/)。</p>
+<p>票据绑定你的设备,当天有效,转发给别人用不了。核心功能本地运行,不上传你的音频;长句翻译可用你自己的 API key。</p>
+<p><a href="https://crozz.me/">← 回 crozz.me 主页</a></p>
+</div>
+</main>
+<script>
+let token = "";
+const $ = id => document.getElementById(id);
+const saved = localStorage.getItem("crozzvoice.deviceId");
+if (saved) $("device").value = saved;
+const fromQuery = new URLSearchParams(location.search).get("device");
+if (fromQuery) $("device").value = fromQuery;
+
+async function loadCaptcha() {
+  const r = await fetch("/voice/api/captcha");
+  const d = await r.json();
+  $("q").textContent = d.question;
+  token = d.token;
+  $("answer").value = "";
+}
+$("refresh").onclick = loadCaptcha;
+$("gen").onclick = () => {
+  $("device").value = "dev-" + [...crypto.getRandomValues(new Uint8Array(8))]
+    .map(b => b.toString(16).padStart(2, "0")).join("");
+};
+$("claim").onclick = async () => {
+  const deviceId = $("device").value.trim();
+  if (!deviceId) { $("msg").textContent = "先填设备 ID"; return; }
+  $("claim").disabled = true;
+  $("msg").textContent = "领取中…";
+  try {
+    const r = await fetch("/voice/api/claim", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({deviceId, token, answer: $("answer").value.trim()})
+    });
+    const d = await r.json();
+    if (!r.ok) { $("msg").textContent = d.error || "领取失败"; loadCaptcha(); return; }
+    localStorage.setItem("crozzvoice.deviceId", deviceId);
+    $("msg").textContent = "✅ 领取成功," + d.date + " 当天有效,粘回应用即可离线使用。";
+    $("ticket").textContent = d.ticket;
+    $("ticket").style.display = "block";
+    $("copy").style.display = "";
+    const dl = $("deeplink");
+    dl.href = "crozzvoice://ticket?t=" + encodeURIComponent(d.ticket);
+    dl.style.display = "";
+  } catch (e) {
+    $("msg").textContent = "网络错误,请重试";
+  } finally {
+    $("claim").disabled = false;
+  }
+};
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText($("ticket").textContent);
+  $("msg").textContent = "已复制票据";
+};
+loadCaptcha();
+</script>
+</body>
+</html>
