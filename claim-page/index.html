@@ -59,6 +59,8 @@ a{color:#7db4ff}
 </div>
 </main>
 <script>
+// 同一页双部署:crozz.me 同源走相对路径;GitHub Pages 跨域调 crozz.me 签票(服务端 CORS 白名单)
+const API = location.hostname.endsWith(".github.io") ? "https://crozz.me/voice/api" : "/voice/api";
 let token = "";
 const $ = id => document.getElementById(id);
 const saved = localStorage.getItem("crozzvoice.deviceId");
@@ -67,7 +69,7 @@ const fromQuery = new URLSearchParams(location.search).get("device");
 if (fromQuery) $("device").value = fromQuery;
 
 async function loadCaptcha() {
-  const r = await fetch("/voice/api/captcha");
+  const r = await fetch(API + "/captcha");
   const d = await r.json();
   $("q").textContent = d.question;
   token = d.token;
@@ -84,7 +86,7 @@ $("claim").onclick = async () => {
   $("claim").disabled = true;
   $("msg").textContent = "领取中…";
   try {
-    const r = await fetch("/voice/api/claim", {
+    const r = await fetch(API + "/claim", {
       method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({deviceId, token, answer: $("answer").value.trim()})
     });
