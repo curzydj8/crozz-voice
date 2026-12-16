@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.openai-next.com https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crozz Voice</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark">C</span><div><strong>Crozz Voice</strong><small>开源语音工作台</small></div></div>
+      <nav id="navigation" class="navigation">
+        <button class="nav-item active" data-section="transcribe">音视频转文字</button>
+        <button class="nav-item" data-section="meeting">会议纪要</button>
+        <button class="nav-item" data-section="voice">语音输入</button>
+        <button class="nav-item" data-section="subtitle">双语字幕</button>
+        <button class="nav-item" data-section="translate">中英互译</button>
+      </nav>
+      <div class="ticket-box">
+        <h3>每日领码</h3>
+        <p>粘贴票据后进行本地格式校验</p>
+        <input id="ticketInput" type="text" placeholder="粘贴票据">
+        <button id="validateTicket" class="button small">校验票据</button>
+        <div id="ticketStatus" class="status"></div>
+        <a id="claimCode" href="https://crozz.me">前往 crozz.me 领码</a>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar"><div><span class="eyebrow">CROZZ VOICE</span><h1 id="pageTitle">音视频转文字</h1></div><span class="opensource">本地优先 · 开源</span></header>
+
+      <section id="section-transcribe" class="page-section active">
+        <div class="section-intro"><h2>音视频转文字</h2><p>选择或拖入音视频文件，生成可编辑的时间轴文本。</p></div>
+        <div id="fileDrop" class="drop-zone"><div class="drop-icon">↑</div><h3>拖放音视频文件到这里</h3><p>支持 MP3、WAV、M4A、MP4、MOV、MKV、WebM 等格式</p><button id="chooseFile" class="button primary">选择文件</button><input id="fileInput" type="file" accept="audio/*,video/*" hidden></div>
+        <div id="fileInfo" class="file-info hidden"></div>
+        <div class="toolbar"><button id="transcribeButton" class="button primary" disabled>开始转写</button><button id="exportSrt" class="button" disabled>导出 SRT</button><button id="exportTxt" class="button" disabled>导出 TXT</button></div>
+        <textarea id="transcriptOutput" class="large-editor" placeholder="转写结果将在这里显示"></textarea>
+        <p id="transcribeNotice" class="notice">当前为演示模式：需接入本地 Whisper 或兼容 API 才能进行真实转写。</p>
+      </section>
+
+      <section id="section-meeting" class="page-section">
+        <div class="section-intro"><h2>会议纪要</h2><p>录制会议音频，并用模板整理议题、结论和待办事项。</p></div>
+        <div class="record-card"><div class="record-state"><span id="recordDot"></span><span id="recordTimer">00:00</span><span id="recordStatus">准备录音</span></div><div><button id="startRecord" class="button primary">开始录音</button><button id="stopRecord" class="button" disabled>停止录音</button></div></div>
+        <audio id="recordPlayback" class="audio-player" controls hidden></audio>
+        <div class="template-grid"><label>会议主题<input id="meetingTopic" type="text" placeholder="例如：产品周会"></label><label>日期<input id="meetingDate" type="date"></label><label>议题<textarea id="meetingTopics" placeholder="讨论了哪些议题？"></textarea></label><label>结论<textarea id="meetingConclusions" placeholder="达成了哪些结论？"></textarea></label><label>待办事项<textarea id="meetingTodos" placeholder="负责人、事项与截止时间"></textarea></label></div>
+        <div class="toolbar"><button id="generateMinutes" class="button primary">生成纪要模板</button><button id="exportMinutes" class="button">导出纪要</button></div><textarea id="minutesOutput" class="large-editor" placeholder="会议纪要会显示在这里"></textarea>
+      </section>
+
+      <section id="section-voice" class="page-section">
+        <div class="section-intro"><h2>语音输入</h2><p>使用系统浏览器语音识别，将讲话转换为可复制文字。</p></div>
+        <div class="voice-panel"><button id="voiceStart" class="button primary">开始语音输入</button><button id="voiceStop" class="button" disabled>停止</button><span id="voiceStatus" class="status">等待开始</span></div>
+        <textarea id="voiceOutput" class="large-editor voice-editor" placeholder="识别结果会出现在这里"></textarea><button id="copyVoice" class="button">复制文字</button>
+      </section>
+
+      <section id="section-subtitle" class="page-section">
+        <div class="section-intro"><h2>双语字幕</h2><p>输入一行一句的原文，生成双语 SRT 字幕。</p></div>
+        <label>原文（每行一句）<textarea id="subtitleInput" class="large-editor" placeholder="Hello everyone&#10;欢迎来到 Crozz Voice"></textarea></label>
+        <label>译文（可选，每行对应一句）<textarea id="subtitleTranslation" class="large-editor" placeholder="输入对应译文；留空时使用简单本地词典"></textarea></label>
+        <div class="toolbar"><button id="generateSubtitle" class="button primary">生成双语字幕</button><button id="exportSubtitle" class="button" disabled>导出 SRT</button></div><textarea id="subtitleOutput" class="large-editor" placeholder="字幕预览"></textarea>
+      </section>
+
+      <section id="section-translate" class="page-section">
+        <div class="section-intro"><h2>中英互译</h2><p>短词和短语优先使用本地词典，长句通过你填写的 API 请求。</p></div>
+        <div class="settings-grid"><label>API Key<input id="apiKey" type="password" placeholder="仅保存在本机 localStorage"></label><label>API Base<input id="apiBase" type="url" value="https://api.openai-next.com/v1"></label><label>模型<input id="apiModel" type="text" value="gpt-4o-mini"></label></div>
+        <div class="translate-row"><textarea id="translateInput" class="large-editor" placeholder="输入中文或英文单词、短语、长句"></textarea><button id="translateButton" class="button primary">翻译</button></div>
+        <textarea id="translateOutput" class="large-editor" placeholder="翻译结果"></textarea><div id="translateStatus" class="status"></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
