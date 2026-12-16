@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   modePanel.textContent = MODES.transcribe;
 
   document.getElementById("claim-ticket").addEventListener("click", () => {
-    chrome.tabs.create({ url: "https://crozz.me" });
+    chrome.tabs.create({ url: "https://crozz.me/voice/" });
   });
 
   const ticketStatus = document.getElementById("ticket-status");
