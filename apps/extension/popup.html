@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Crozz Voice</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <div>
+        <p class="eyebrow">CROZZ VOICE</p>
+        <h1>语音与翻译工具</h1>
+      </div>
+      <span class="version">四合一</span>
+    </header>
+
+    <section aria-labelledby="modes-heading">
+      <h2 id="modes-heading">选择模式</h2>
+      <div class="mode-grid">
+        <button class="mode-card active" data-mode="transcribe" type="button">
+          <span class="mode-icon" aria-hidden="true">▤</span>
+          <span>音视频转文字</span>
+        </button>
+        <button class="mode-card" data-mode="minutes" type="button">
+          <span class="mode-icon" aria-hidden="true">▣</span>
+          <span>会议纪要</span>
+        </button>
+        <button class="mode-card" data-mode="dictation" type="button">
+          <span class="mode-icon" aria-hidden="true">⌨</span>
+          <span>语音输入</span>
+        </button>
+        <button class="mode-card" data-mode="subtitles" type="button">
+          <span class="mode-icon" aria-hidden="true">文</span>
+          <span>双语字幕与翻译</span>
+        </button>
+      </div>
+      <div class="mode-panel" id="mode-panel" aria-live="polite"></div>
+    </section>
+
+    <section class="ticket-card" aria-labelledby="ticket-heading">
+      <div class="section-heading">
+        <h2 id="ticket-heading">使用票据</h2>
+        <span class="status-dot" aria-hidden="true"></span>
+      </div>
+      <p id="ticket-status" class="muted">正在读取票据状态…</p>
+      <button id="claim-ticket" class="button button-secondary" type="button">每日领码 · crozz.me</button>
+    </section>
+
+    <section aria-labelledby="dictionary-heading">
+      <h2 id="dictionary-heading">本地查词</h2>
+      <label class="sr-only" for="lookup-input">输入中英文单词</label>
+      <div class="lookup-row">
+        <input id="lookup-input" type="search" placeholder="输入常用中英文单词" autocomplete="off">
+        <button id="lookup-button" class="button button-primary" type="button">查询</button>
+      </div>
+      <div id="lookup-result" class="lookup-result muted" aria-live="polite">约 50 个常用词可离线查询。</div>
+    </section>
+
+    <details class="settings">
+      <summary>API 设置</summary>
+      <form id="settings-form">
+        <label for="api-key">API Key</label>
+        <input id="api-key" type="password" placeholder="输入你的 API Key" autocomplete="new-password">
+        <p id="key-status" class="field-hint">密钥保存在此浏览器的本地扩展存储中。</p>
+
+        <label for="base-url">Base URL</label>
+        <input id="base-url" type="url" placeholder="https://api.example.com/v1" autocomplete="url">
+
+        <label for="model">模型名</label>
+        <input id="model" type="text" placeholder="例如 gpt-4o-mini" autocomplete="off">
+
+        <div class="settings-actions">
+          <button class="button button-primary" type="submit">保存设置</button>
+          <button id="clear-settings" class="button button-quiet" type="button">清除设置</button>
+        </div>
+        <p id="settings-message" class="field-hint" aria-live="polite"></p>
+      </form>
+    </details>
+
+    <footer>单词优先本地查询；长句和未命中词条使用你配置的 API。</footer>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
