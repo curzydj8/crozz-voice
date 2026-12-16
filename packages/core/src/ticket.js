@@ -29,7 +29,29 @@ export function parseTicket(str) {
   return { payload, signature: parts[1], encodedPayload: parts[0] };
 }
 
-export async function checkTicket(ticket, deviceId, now = new Date(), verifyFn) {
+// crozz.me 签票服务公钥(Ed25519,私钥只在服务器)。领码页:https://crozz.me/voice/
+export const TICKET_PUBLIC_KEY = "TUahDwxkpJ_SW_BzfL_KF6K73IVpIDWoyTm9cpYW45w";
+export const CLAIM_URL = "https://crozz.me/voice/";
+
+function b64uToBytes(value) {
+  const normalized = value.replace(/-/gu, "+").replace(/_/gu, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  if (typeof atob === "function") {
+    return Uint8Array.from(atob(padded), (char) => char.charCodeAt(0));
+  }
+  return new Uint8Array(Buffer.from(padded, "base64"));
+}
+
+export async function verifyTicketSignature(encodedPayload, signature) {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return false;
+  const key = await subtle.importKey(
+    "raw", b64uToBytes(TICKET_PUBLIC_KEY), { name: "Ed25519" }, false, ["verify"]);
+  return subtle.verify({ name: "Ed25519" }, key,
+    b64uToBytes(signature), new TextEncoder().encode(encodedPayload));
+}
+
+export async function checkTicket(ticket, deviceId, now = new Date(), verifyFn = verifyTicketSignature) {
   let parsed;
   try {
     parsed = typeof ticket === "string" ? parseTicket(ticket) : ticket;
@@ -42,7 +64,8 @@ export async function checkTicket(ticket, deviceId, now = new Date(), verifyFn) 
 
   const payload = parsed.payload;
   const nowMs = now instanceof Date ? now.getTime() : Number(now);
-  const today = new Date(nowMs).toISOString().slice(0, 10);
+  // 票据 date 按 Asia/Shanghai 当天签发,校验同样按 CST 算今天
+  const today = new Date(nowMs + 8 * 3600 * 1000).toISOString().slice(0, 10);
   const ticketDate = payload.date ?? payload.day;
   if (ticketDate && ticketDate !== today) return { ok: false, reason: "expired" };
   if (payload.deviceId && payload.deviceId !== deviceId) return { ok: false, reason: "device" };
