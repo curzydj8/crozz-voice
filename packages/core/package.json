@@ -1,0 +1,16 @@
+{
+  "name": "@crozz/core",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Crozz Voice shared browser, Node.js and Electron core",
+  "exports": {
+    ".": "./src/index.js",
+    "./dict": "./src/dict.js",
+    "./translate": "./src/translate.js",
+    "./ticket": "./src/ticket.js",
+    "./export": "./src/export.js"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
