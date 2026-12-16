@@ -222,7 +222,7 @@
   });
   $('claimCode').addEventListener('click', (event) => {
     event.preventDefault();
-    const url = 'https://crozz.me';
+    const url = 'https://crozz.me/voice/';
     if (window.crozzVoice?.openExternal) window.crozzVoice.openExternal(url);
     else window.open(url, '_blank', 'noopener');
   });
